@@ -1,4 +1,4 @@
-// HTTP routing: GET /, GET /health and POST /agent.
+// HTTP routing: GET /, POST /, GET /health and POST /agent.
 //
 // POST /agent flow:
 //   1. Read the raw body (size-capped).
@@ -146,6 +146,41 @@ export function createRequestHandler(deps: RouteDeps): http.RequestListener {
             "Content-Length": html.length,
           });
           res.end(html);
+          return;
+        }
+        if (req.method === "POST" && url.pathname === "/") {
+          let raw: Buffer;
+          try {
+            raw = await readRawBody(req, config.maxBodyBytes);
+          } catch {
+            sendUnsigned(res, 400, { error: "bad_request" });
+            return;
+          }
+          let body: unknown;
+          try {
+            body = JSON.parse(raw.toString("utf8")) as unknown;
+          } catch {
+            sendUnsigned(res, 400, { error: "invalid_json" });
+            return;
+          }
+          const query =
+            body !== null &&
+            typeof body === "object" &&
+            !Array.isArray(body) &&
+            typeof (body as { query?: unknown }).query === "string"
+              ? (body as { query: string }).query
+              : null;
+          if (query === null) {
+            sendUnsigned(res, 400, { error: "query_required" });
+            return;
+          }
+          sendUnsigned(res, 200, {
+            ok: true,
+            agent: "zkAria",
+            query,
+            response:
+              "zkAria is online. Send signed proof-gatekeeper tasks to POST /agent.",
+          });
           return;
         }
         if (req.method === "GET" && url.pathname === "/health") {
