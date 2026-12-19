@@ -1,4 +1,4 @@
-// HTTP routing: GET /health and POST /agent.
+// HTTP routing: GET /, GET /health and POST /agent.
 //
 // POST /agent flow:
 //   1. Read the raw body (size-capped).
@@ -130,6 +130,24 @@ export function createRequestHandler(deps: RouteDeps): http.RequestListener {
     void (async () => {
       try {
         const url = new URL(req.url ?? "/", "http://localhost");
+        if (req.method === "GET" && url.pathname === "/") {
+          const html = Buffer.from(
+            "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+              "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+              "<title>zkAria</title></head><body>" +
+              "<h1>zkAria</h1>" +
+              "<p>Proof Gatekeeper agent for zkVerify.</p>" +
+              "<p>Status: online. Health check: <a href=\"/health\">/health</a></p>" +
+              "</body></html>",
+            "utf8",
+          );
+          res.writeHead(200, {
+            "Content-Type": "text/html; charset=utf-8",
+            "Content-Length": html.length,
+          });
+          res.end(html);
+          return;
+        }
         if (req.method === "GET" && url.pathname === "/health") {
           sendUnsigned(res, 200, { ok: true });
           return;
